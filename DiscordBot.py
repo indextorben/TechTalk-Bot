@@ -147,6 +147,9 @@ class MyDiscordBot(discord.Client):
             await remove_role_from_member(message)
             return
 
+        if await handle_style_command(message):
+            return
+
         if await send_onboarding_prompt(message):
             return
 
@@ -251,10 +254,6 @@ class MyDiscordBot(discord.Client):
 
             await message.channel.send(embed=embed, view=RulesAcceptanceView())
             return
-
-            if await handle_style_command(message):
-                return
-
 
 intents = discord.Intents.default() #Intents für den Bot erstellen
 intents.message_content = True  #Intent für den Zugriff auf Nachrichteninhalte aktivieren

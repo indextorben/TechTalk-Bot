@@ -105,6 +105,10 @@ async def handle_style_command(message: discord.Message) -> bool:
     parts = message.content.split(maxsplit=2)
     command = parts[0].lower()
 
+    if command == "!style":
+        await send_style_menu(message)
+        return True
+
     if command == "!theme": 
         if len(parts) < 2 or parts[1].lower() not in THEMES: 
             await message.channel.send(
@@ -115,7 +119,7 @@ async def handle_style_command(message: discord.Message) -> bool:
         with connection() as db: 
             db.execute(
                 "UPDATE member_styles SET color = ? WHERE guild_id = ? AND user_id = ?",
-                (THEMES[parts[1].lower()], messag.guild.id, message.author.id),
+                (THEMES[parts[1].lower()], message.guild.id, message.author.id),
             )
         
         await message.channel.send(f"✅ Theme auf **{parts[1]}** gesetzt.")
@@ -222,3 +226,103 @@ async def handle_style_command(message: discord.Message) -> bool:
         return True
 
     return False
+
+
+class StyleSelect(discord.ui.Select):
+    def __init__(self, owner_id: int):
+        super().__init__(
+            placeholder="Was möchtest du anpassen? …",
+            options=[
+                discord.SelectOption(label="Theme", emoji="🎨", value="theme"),
+                discord.SelectOption(label="Eigene Farbe", emoji="🖌️", value="color"),
+                discord.SelectOption(label="Eigenes Emoji", emoji="✨", value="emoji"),
+            ],
+        )
+        self.owner_id = owner_id
+
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message("Dieses Menü gehört nicht dir.", ephemeral=True)
+            return
+        if self.values[0] == "theme":
+            await interaction.response.edit_message(
+                content="Wähle dein Theme:", view=ThemeView(self.owner_id)
+            )
+            return
+        await interaction.response.send_modal(StyleValueModal(self.values[0]))
+
+
+class ThemeSelect(discord.ui.Select):
+    def __init__(self):
+        super().__init__(
+            placeholder="Theme auswählen …",
+            options=[discord.SelectOption(label=name.title(), value=name) for name in THEMES],
+        )
+
+    async def callback(self, interaction: discord.Interaction):
+        with connection() as db:
+            db.execute(
+                "UPDATE member_styles SET color = ? WHERE guild_id = ? AND user_id = ?",
+                (THEMES[self.values[0]], interaction.guild.id, interaction.user.id),
+            )
+        await interaction.response.edit_message(
+            content=f"✅ Theme **{self.values[0].title()}** gespeichert.", view=None
+        )
+
+
+class ThemeView(discord.ui.View):
+    def __init__(self, owner_id: int):
+        super().__init__(timeout=180)
+        self.owner_id = owner_id
+        self.add_item(ThemeSelect())
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id == self.owner_id:
+            return True
+        await interaction.response.send_message("Dieses Menü gehört nicht dir.", ephemeral=True)
+        return False
+
+
+class StyleValueModal(discord.ui.Modal):
+    def __init__(self, kind: str):
+        super().__init__(title="Eigene Farbe" if kind == "color" else "Eigenes Emoji")
+        self.kind = kind
+        self.value_input = discord.ui.TextInput(
+            label="Hex-Farbe" if kind == "color" else "Emoji",
+            placeholder="#ff8800" if kind == "color" else "🚀",
+            max_length=7 if kind == "color" else 50,
+        )
+        self.add_item(self.value_input)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        value = self.value_input.value.strip()
+        if self.kind == "color":
+            try:
+                value = int(value.replace("#", ""), 16)
+                if not 0 <= value <= 0xFFFFFF:
+                    raise ValueError
+            except ValueError:
+                await interaction.response.send_message("Nutze eine Farbe wie `#ff8800`.", ephemeral=True)
+                return
+            column = "color"
+        else:
+            column = "emoji"
+        with connection() as db:
+            db.execute(
+                f"UPDATE member_styles SET {column} = ? WHERE guild_id = ? AND user_id = ?",
+                (value, interaction.guild.id, interaction.user.id),
+            )
+        await interaction.response.send_message("✅ Gespeichert.", ephemeral=True)
+
+
+class StyleMenuView(discord.ui.View):
+    def __init__(self, owner_id: int):
+        super().__init__(timeout=180)
+        self.add_item(StyleSelect(owner_id))
+
+
+async def send_style_menu(message: discord.Message):
+    await message.channel.send(
+        f"{message.author.mention}, passe dein Bot-Profil an:",
+        view=StyleMenuView(message.author.id),
+    )
