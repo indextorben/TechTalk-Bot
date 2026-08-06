@@ -99,7 +99,7 @@ async def handle_style_command(message: discord.Message) -> boot:
     !befehl portfolio Mein Portfolio: {github}
     !meinbefehl portfolio
     """
-    if message.guild is None or not isinstance(message.author, discord.Member)
+    if message.guild is None or not isinstance(message.author, discord.Member):
         return False 
     
     parts = message.content.split(maxsplit=2)
