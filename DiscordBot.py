@@ -19,6 +19,7 @@ from tasks.role_application import send_role_application
 from tasks.update_checker import update_checker
 from tasks.poll import create_poll
 from tasks.security import check_message_security
+from tasks.role  import send_role_application
 from tasks.onboarding import (
     ChannelRoleView,
     configured_channel_roles,
@@ -194,6 +195,10 @@ class MyDiscordBot(discord.Client):
 
             if message.content.startswith("!poll"):
                 await create_poll(message)
+                return
+
+            if message.content.startswith("!bewerben"):
+                await send_role_application(message)
                 return
 
 intents = discord.Intents.default() #Intents für den Bot erstellen
