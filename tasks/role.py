@@ -1,3 +1,7 @@
+from pathlib import Path
+import sqlite3
+import time
+
 import discord
 
 
@@ -15,6 +19,36 @@ APPLICABLE_ROLE_IDS = {
 REQUIRED_ROLES = {
     1534841235439878304: 1534840060699082853,
 }
+
+DATABASE_PATH = Path(__file__).resolve().parent.parent / "bot_data.sqlite3"
+
+
+def claim_role_application_command(message_id: int) -> bool:
+    """Verarbeitet einen !bewerben-Befehl nur einmal, auch bei Doppelstarts."""
+    connection = sqlite3.connect(DATABASE_PATH, timeout=5)
+    try:
+        with connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS processed_role_application_commands (
+                    message_id INTEGER PRIMARY KEY,
+                    created_at INTEGER NOT NULL
+                )
+                """
+            )
+            connection.execute(
+                "DELETE FROM processed_role_application_commands WHERE created_at < ?",
+                (int(time.time()) - 60 * 60 * 24,),
+            )
+            connection.execute(
+                "INSERT INTO processed_role_application_commands (message_id, created_at) VALUES (?, ?)",
+                (message_id, int(time.time())),
+            )
+        return True
+    except sqlite3.IntegrityError:
+        return False
+    finally:
+        connection.close()
 
 
 def is_staff(member: discord.Member) -> bool:
@@ -273,6 +307,9 @@ async def send_role_application(message: discord.Message):
         await message.channel.send(
             f"Bitte nutze Bewerbungen im Kanal `{ROLE_APPLICATION_CHANNEL}`."
         )
+        return
+
+    if not claim_role_application_command(message.id):
         return
 
     roles = [message.guild.get_role(role_id) for role_id in APPLICABLE_ROLE_IDS]
