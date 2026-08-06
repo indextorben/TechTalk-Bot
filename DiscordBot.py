@@ -192,9 +192,11 @@ class MyDiscordBot(discord.Client):
 
         if message.content.startswith("!leaderboard"):
             await send_leaderboard(message)
+            return
 
         if message.content.startswith("!daily"):
             await claim_daily_bonus(message)
+            return
 
         if message.content.strip() == "!quiz":
             await send_quiz_menu(message)
@@ -202,6 +204,29 @@ class MyDiscordBot(discord.Client):
 
         if message.content.strip() == "!poll":
             await send_poll_menu(message)
+            return
+
+        if message.content == "!regeln":
+            if not message.author.guild_permissions.administrator:
+                await message.channel.send("Dafür fehlen dir die Rechte.")
+                return
+
+            if message.channel.name != RULES_CHANNEL_NAME:
+                await message.channel.send(
+                    f"Nutze diesen Befehl bitte im Channel `{RULES_CHANNEL_NAME}`."
+                )
+                return
+
+            embed = discord.Embed(
+                title="📜 Nutzungsbedingungen",
+                description=(
+                    "Lies bitte die Serverregeln und Nutzungsbedingungen sorgfältig.\n\n"
+                    "Klicke anschließend auf **\"Nutzungsbedingungen akzeptieren\"**, "
+                    "um die restlichen Bereiche des Servers freizuschalten."
+                ),
+                color=discord.Color.green(),
+            )
+            await message.channel.send(embed=embed, view=RulesAcceptanceView())
             return
 
         if message.content.startswith("!"):
@@ -230,30 +255,6 @@ class MyDiscordBot(discord.Client):
             return
 
         await award_message_xp(message)
-
-        if message.content == "!regeln": 
-            if not message.author.guild_permissions.administrator:
-                await message.channel.send("Dafür fehlen dir die Rechte.")
-                return
-            
-            if message.channel.name != RULES_CHANNEL_NAME:
-                await message.channel.send(
-                    f"Nutze diesen Befehl bitte im Channel `{RULES_CHANNEL_NAME}´."
-                )
-                return 
-            
-            embed = discord.Embed(
-                title="📜 Nutzungsbedingungen", 
-                description=( 
-                    "Lies bitte die Serverregeln und Nutzungsbedingungen sorgfältig.\n\n"
-                    "Klicke anschließend auf **\"Nutzungsbedingungen akzeptieren\"**, "
-                    "um die restlichen Bereiche des Servers freizuschalten."
-                ), 
-                color=discord.Color.green(),
-            )
-
-            await message.channel.send(embed=embed, view=RulesAcceptanceView())
-            return
 
 intents = discord.Intents.default() #Intents für den Bot erstellen
 intents.message_content = True  #Intent für den Zugriff auf Nachrichteninhalte aktivieren
