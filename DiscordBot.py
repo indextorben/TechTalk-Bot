@@ -18,6 +18,7 @@ from tasks.rules import RULES_CHANNEL_NAME, RulesAcceptanceView
 from tasks.update_checker import update_checker
 from tasks.poll import create_poll
 from tasks.security import check_message_security
+from tasks.message_guard import claim_message
 from tasks.role import remove_role_from_member, send_role_application
 from tasks.onboarding import (
     ChannelRoleView,
@@ -83,6 +84,10 @@ class MyDiscordBot(discord.Client):
         if message.author == self.user:
             return 
 
+        # Verhindert doppelte Antworten und doppelte XP bei versehentlichen Doppelstarts.
+        if not claim_message(message.id):
+            return
+
         if await check_message_security(message):
                 return
         
@@ -146,8 +151,20 @@ class MyDiscordBot(discord.Client):
         #Bei !help Befehl, sende eine Hilfsnachricht
         if message.content.startswith("!help"):
             await message.channel.send(
-                "Befehle: `!stats`, `!rank [@Nutzer]`, `!leaderboard`, `!daily`, `!quiz`, `!spotify`, `!spotify link`, `!delete`, `!poll`"
+                "**Verfügbare Befehle:**\n"
+                "`!stats` – deine Statistiken\n"
+                "`!rank [@Nutzer]` – Rang eines Mitglieds\n"
+                "`!leaderboard` – Rangliste\n"
+                "`!daily` – täglichen Bonus abholen\n"
+                "`!quiz` – Tech-Quiz starten\n"
+                "`!spotify` / `!spotify link` – Spotify anzeigen oder verbinden\n"
+                "`!bewerben` – Rollenbewerbung starten\n"
+                "`!delete @Nutzer [Anzahl]` / `!delete @all` – Nachrichten löschen (Team)\n"
+                "`!entziehen` – Rolle entziehen (Team)\n"
+                "`!poll` – Umfrage erstellen (Team)\n"
+                "`!regeln` – Regeln senden (Admin)"
             )
+            return
 
         #bei !stats Befehl, sende die Benutzerstatistiken
         if message.content.startswith("!stats"):
@@ -168,6 +185,29 @@ class MyDiscordBot(discord.Client):
 
         if message.content == "!quiz":
             await send_tech_quiz(message)
+            return
+
+        if message.content.startswith("!poll"):
+            await create_poll(message)
+            return
+
+        if message.content.startswith("!"):
+            await message.channel.send(
+                "Diesen Befehl kenne ich nicht.\n\n"
+                "**Verfügbare Befehle:**\n"
+                "`!help` – zeigt diese Übersicht\n"
+                "`!stats` – deine Statistiken\n"
+                "`!rank [@Nutzer]` – Rang eines Mitglieds\n"
+                "`!leaderboard` – Rangliste\n"
+                "`!daily` – täglichen Bonus abholen\n"
+                "`!quiz` – Tech-Quiz starten\n"
+                "`!spotify` / `!spotify link` – Spotify anzeigen oder verbinden\n"
+                "`!bewerben` – Rollenbewerbung starten\n"
+                "`!delete @Nutzer [Anzahl]` / `!delete @all` – Nachrichten löschen (Team)\n"
+                "`!entziehen` – Rolle entziehen (Team)\n"
+                "`!poll` – Umfrage erstellen (Team)\n"
+                "`!regeln` – Regeln senden (Admin)"
+            )
             return
 
         await award_message_xp(message)
@@ -195,10 +235,6 @@ class MyDiscordBot(discord.Client):
 
             await message.channel.send(embed=embed, view=RulesAcceptanceView())
             return
-
-            if message.content.startswith("!poll"):
-                await create_poll(message)
-                return
 
 
 intents = discord.Intents.default() #Intents für den Bot erstellen
