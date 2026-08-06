@@ -89,7 +89,7 @@ def render_template(member: discord.Member, text: str) -> str:
 
     return text 
 
-async def handle_style_command(message: discord.Message) -> boot: 
+async def handle_style_command(message: discord.Message) -> bool: 
     """
     Verarbeitet:
     !theme lila
