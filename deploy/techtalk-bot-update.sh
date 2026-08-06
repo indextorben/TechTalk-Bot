@@ -2,7 +2,7 @@
 # Wird als root durch systemd ausgefuehrt. BOT_USER bei Bedarf anpassen.
 set -euo pipefail
 
-BOT_USER="pi"
+BOT_USER="pi5torben"
 PROJECT_DIRECTORY="/home/${BOT_USER}/TechTalk_Bot_"
 BOT_SERVICE="techtalk-bot.service"
 

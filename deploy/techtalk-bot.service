@@ -5,10 +5,10 @@ After=network-online.target
 
 [Service]
 Type=simple
-User=pi
-WorkingDirectory=/home/pi/TechTalk_Bot_
-EnvironmentFile=/home/pi/TechTalk_Bot_/.env
-ExecStart=/home/pi/TechTalk_Bot_/.venv/bin/python /home/pi/TechTalk_Bot_/DiscordBot.py
+User=pi5torben
+WorkingDirectory=/home/pi5torben/TechTalk_Bot_
+EnvironmentFile=/home/pi5torben/TechTalk_Bot_/.env
+ExecStart=/home/pi5torben/TechTalk_Bot_/.venv/bin/python /home/pi5torben/TechTalk_Bot_/DiscordBot.py
 Restart=always
 RestartSec=10
 
