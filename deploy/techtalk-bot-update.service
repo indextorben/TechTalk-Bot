@@ -1,0 +1,8 @@
+[Unit]
+Description=Aktualisiert den TechTalk Discord Bot von GitHub
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/techtalk-bot-update

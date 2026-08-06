@@ -1,0 +1,16 @@
+[Unit]
+Description=TechTalk Discord Bot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/TechTalk_Bot_
+EnvironmentFile=/home/pi/TechTalk_Bot_/.env
+ExecStart=/home/pi/TechTalk_Bot_/.venv/bin/python /home/pi/TechTalk_Bot_/DiscordBot.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
