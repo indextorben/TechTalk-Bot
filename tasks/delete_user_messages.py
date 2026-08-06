@@ -1,6 +1,40 @@
 from datetime import timedelta
+from pathlib import Path
+import sqlite3
+import time
 
 import discord
+
+
+DATABASE_PATH = Path(__file__).resolve().parent.parent / "bot_data.sqlite3"
+
+
+def claim_delete_command(message_id: int) -> bool:
+    """Reserviert einen Discord-Befehl genau einmal – auch über Bot-Prozesse hinweg."""
+    connection = sqlite3.connect(DATABASE_PATH, timeout=5)
+    try:
+        with connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS processed_delete_commands (
+                    message_id INTEGER PRIMARY KEY,
+                    created_at INTEGER NOT NULL
+                )
+                """
+            )
+            connection.execute(
+                "DELETE FROM processed_delete_commands WHERE created_at < ?",
+                (int(time.time()) - 60 * 60 * 24,),
+            )
+            connection.execute(
+                "INSERT INTO processed_delete_commands (message_id, created_at) VALUES (?, ?)",
+                (message_id, int(time.time())),
+            )
+        return True
+    except sqlite3.IntegrityError:
+        return False
+    finally:
+        connection.close()
 
 
 class DeleteAllPeriodView(discord.ui.View):
@@ -103,6 +137,10 @@ class DeleteAllPeriodView(discord.ui.View):
 async def delete_user_messages(message: discord.Message) -> None:
     if not message.author.guild_permissions.administrator:
         await message.channel.send("Du hast keine Berechtigung dafür.")
+        return
+
+    # Verhindert doppelte Antworten, wenn derselbe Bot versehentlich mehrfach läuft.
+    if not claim_delete_command(message.id):
         return
 
     parts = message.content.split()
