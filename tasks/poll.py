@@ -1,18 +1,18 @@
 import discord 
 
 class PollView(discord.ui.View): 
-    def __init__(self, question: str, options: list(str)): 
+    def __init__(self, question: str, options: list[str]):
         super().__init__(timeout=None)
 
         self.question = question
-        self.option = option
+        self.option = options
         self.votes: dict[int, int] = {}
 
         for index, option in enumerate(options): 
             button = discord.ui.Button(
                 label=option, 
                 style=discord.ButtonStyle.primary, 
-                custom_id=f"poll_option_{indx}",
+                custom_id=f"poll_option_{index}",
             )
 
             async def vote_callback(
@@ -72,4 +72,3 @@ async def create_poll(message: discord.Message) -> None:
         embed=embed,
         view=PollView(question, options),
     )
-    
