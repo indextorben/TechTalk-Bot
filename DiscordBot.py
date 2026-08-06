@@ -15,11 +15,10 @@ from tasks.spotify import spotify
 from tasks.xp import award_message_xp, claim_daily_bonus, send_leaderboard, send_rank
 from tasks.tech_quiz import send_tech_quiz
 from tasks.rules import RULES_CHANNEL_NAME, RulesAcceptanceView
-from tasks.role_application import send_role_application
 from tasks.update_checker import update_checker
 from tasks.poll import create_poll
 from tasks.security import check_message_security
-from tasks.role  import send_role_application
+from tasks.role import send_role_application
 from tasks.onboarding import (
     ChannelRoleView,
     configured_channel_roles,
@@ -129,7 +128,7 @@ class MyDiscordBot(discord.Client):
                 await message.channel.send(embed=embed)
             return
 
-        if message.content.startswith("!bewerben"):
+        if message.content.strip() == "!bewerben":
             await send_role_application(message)
             return
 
@@ -197,9 +196,6 @@ class MyDiscordBot(discord.Client):
                 await create_poll(message)
                 return
 
-            if message.content.startswith("!bewerben"):
-                await send_role_application(message)
-                return
 
 intents = discord.Intents.default() #Intents für den Bot erstellen
 intents.message_content = True  #Intent für den Zugriff auf Nachrichteninhalte aktivieren
