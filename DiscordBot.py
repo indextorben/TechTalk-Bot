@@ -13,17 +13,30 @@ from tasks.welcome import welcome_user
 from tasks.delete_user_messages import delete_user_messages
 from tasks.spotify import spotify
 from tasks.xp import award_message_xp, claim_daily_bonus, send_leaderboard, send_rank
+from tasks.tech_quiz import send_tech_quiz
 from tasks.rules import RULES_CHANNEL_NAME, RulesAcceptanceView
 from tasks.role_application import send_role_application
+from tasks.update_checker import update_checker
+from tasks.poll import create_poll
+from tasks.security import check_message_security
+from tasks.onboarding import (
+    ChannelRoleView,
+    configured_channel_roles,
+    send_onboarding_prompt,
+)
 
 class MyDiscordBot(discord.Client):
     async def on_ready(self):
         print("Bot is ready and connected to TechTalk!")
         self.add_view(RulesAcceptanceView())
+        if configured_channel_roles():
+            self.add_view(ChannelRoleView())
 
         if not getattr(self, "spotify_started", False):
             await spotify.start_web_server()
             self.spotify_started = True
+
+        update_checker.start(self)
 
     async def on_member_join(self, member):
         # Neue Mitglieder dürfen zunächst nur die Willkommens-Kategorie sehen.
@@ -69,6 +82,9 @@ class MyDiscordBot(discord.Client):
         #Verhindere, dass der Bot auf seine eigenen Nachrichten reagiert
         if message.author == self.user:
             return 
+
+        if await check_message_security(message):
+                return
         
         # !rank soll in jedem erlaubten Server-Channel funktionieren.
         if message.content.startswith("!rank"):
@@ -116,6 +132,9 @@ class MyDiscordBot(discord.Client):
             await send_role_application(message)
             return
 
+        if await send_onboarding_prompt(message):
+            return
+
         # Im Start-Channel gibt es keine XP; die Befehle oben funktionieren trotzdem.
         if getattr(message.channel, "name", None) == "start":
             return
@@ -123,7 +142,7 @@ class MyDiscordBot(discord.Client):
         #Bei !help Befehl, sende eine Hilfsnachricht
         if message.content.startswith("!help"):
             await message.channel.send(
-                "Befehle: `!stats`, `!rank [@Nutzer]`, `!leaderboard`, `!daily`, `!spotify`, `!spotify link`, `!delete`"
+                "Befehle: `!stats`, `!rank [@Nutzer]`, `!leaderboard`, `!daily`, `!quiz`, `!spotify`, `!spotify link`, `!delete`, `!poll`"
             )
 
         #bei !stats Befehl, sende die Benutzerstatistiken
@@ -142,6 +161,10 @@ class MyDiscordBot(discord.Client):
 
         if message.content.startswith("!daily"):
             await claim_daily_bonus(message)
+
+        if message.content == "!quiz":
+            await send_tech_quiz(message)
+            return
 
         await award_message_xp(message)
 
@@ -168,6 +191,10 @@ class MyDiscordBot(discord.Client):
 
             await message.channel.send(embed=embed, view=RulesAcceptanceView())
             return
+
+            if message.content.startswith("!poll"):
+                await create_poll(message)
+                return
 
 intents = discord.Intents.default() #Intents für den Bot erstellen
 intents.message_content = True  #Intent für den Zugriff auf Nachrichteninhalte aktivieren
