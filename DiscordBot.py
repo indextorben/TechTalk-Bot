@@ -168,6 +168,12 @@ class MyDiscordBot(discord.Client):
                 "`!delete @Nutzer [Anzahl]` / `!delete @all` – Nachrichten löschen (Team)\n"
                 "`!entziehen` – Rolle entziehen (Team)\n"
                 "`!poll` – Umfrage erstellen (Team)\n"
+                "`!theme [Name]` – Bot-Theme wählen\n"
+                "`!farbe [#hex]` – eigene Bot-Farbe setzen\n"
+                "`!emoji [Emoji]` – persönliches Bot-Emoji setzen\n"
+                "`!variable [Name] [Wert]` – eigene Variable speichern\n"
+                "`!befehl [Name] [Text]` – eigenen Textbefehl erstellen\n"
+                "`!meinbefehl [Name]` – eigenen Textbefehl ausführen\n"
                 "`!regeln` – Regeln senden (Admin)"
             )
             return
@@ -210,6 +216,12 @@ class MyDiscordBot(discord.Client):
                 "`!delete @Nutzer [Anzahl]` / `!delete @all` – Nachrichten löschen (Team)\n"
                 "`!entziehen` – Rolle entziehen (Team)\n"
                 "`!poll` – Umfrage erstellen (Team)\n"
+                "`!theme [Name]` – Bot-Theme wählen\n"
+                "`!farbe [#hex]` – eigene Bot-Farbe setzen\n"
+                "`!emoji [Emoji]` – persönliches Bot-Emoji setzen\n"
+                "`!variable [Name] [Wert]` – eigene Variable speichern\n"
+                "`!befehl [Name] [Text]` – eigenen Textbefehl erstellen\n"
+                "`!meinbefehl [Name]` – eigenen Textbefehl ausführen\n"
                 "`!regeln` – Regeln senden (Admin)"
             )
             return
