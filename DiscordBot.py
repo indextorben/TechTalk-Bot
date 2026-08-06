@@ -10,7 +10,7 @@ import discord
 
 from tasks.stats import send_user_stats
 from tasks.welcome import welcome_user
-from tasks.delete_user_messages import delete_user_messages
+from tasks.delete_user_messages import send_delete_menu
 from tasks.spotify import spotify
 from tasks.xp import award_message_xp, claim_daily_bonus, send_leaderboard, send_rank
 from tasks.tech_quiz import send_tech_quiz
@@ -19,6 +19,13 @@ from tasks.update_checker import update_checker
 from tasks.poll import create_poll
 from tasks.security import check_message_security
 from tasks.message_guard import claim_message
+from tasks.style import handle_style_command
+from tasks.command_menus import (
+    send_poll_menu,
+    send_quiz_menu,
+    send_rank_menu,
+    send_stats_menu,
+)
 from tasks.role import remove_role_from_member, send_role_application
 from tasks.onboarding import (
     ChannelRoleView,
@@ -92,9 +99,8 @@ class MyDiscordBot(discord.Client):
                 return
         
         # !rank soll in jedem erlaubten Server-Channel funktionieren.
-        if message.content.startswith("!rank"):
-            member = message.mentions[0] if message.mentions else message.author
-            await send_rank(message, member)
+        if message.content.strip() == "!rank":
+            await send_rank_menu(message)
             return
 
         if message.content == "!spotify link":
@@ -167,15 +173,13 @@ class MyDiscordBot(discord.Client):
             return
 
         #bei !stats Befehl, sende die Benutzerstatistiken
-        if message.content.startswith("!stats"):
-            await send_user_stats(message)
-        
-        #bei !stats {user} Befehl, sende die Benutzerstatistiken für den angegebenen Benutzer
-        if message.content.startswith("!stats {user}"):
-            await send_user_stats(message)
-        
-        if message.content.startswith("!delete"):
-            await delete_user_messages(message)
+        if message.content.strip() == "!stats":
+            await send_stats_menu(message)
+            return
+
+        if message.content.strip() == "!delete":
+            await send_delete_menu(message)
+            return
 
         if message.content.startswith("!leaderboard"):
             await send_leaderboard(message)
@@ -183,12 +187,12 @@ class MyDiscordBot(discord.Client):
         if message.content.startswith("!daily"):
             await claim_daily_bonus(message)
 
-        if message.content == "!quiz":
-            await send_tech_quiz(message)
+        if message.content.strip() == "!quiz":
+            await send_quiz_menu(message)
             return
 
-        if message.content.startswith("!poll"):
-            await create_poll(message)
+        if message.content.strip() == "!poll":
+            await send_poll_menu(message)
             return
 
         if message.content.startswith("!"):
@@ -235,6 +239,9 @@ class MyDiscordBot(discord.Client):
 
             await message.channel.send(embed=embed, view=RulesAcceptanceView())
             return
+
+            if await handle_style_command(message):
+                return
 
 
 intents = discord.Intents.default() #Intents für den Bot erstellen

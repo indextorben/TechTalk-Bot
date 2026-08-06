@@ -134,6 +134,152 @@ class DeleteAllPeriodView(discord.ui.View):
         )
 
 
+class DeleteUserConfirmView(discord.ui.View):
+    def __init__(self, administrator_id: int, channel: discord.TextChannel, user_id: int, limit: int):
+        super().__init__(timeout=120)
+        self.administrator_id = administrator_id
+        self.channel = channel
+        self.user_id = user_id
+        self.limit = limit
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id == self.administrator_id:
+            return True
+        await interaction.response.send_message("Dieses Fenster gehört nicht dir.", ephemeral=True)
+        return False
+
+    @discord.ui.button(label="Löschen bestätigen", emoji="🗑️", style=discord.ButtonStyle.danger)
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
+        member = interaction.guild.get_member(self.user_id) if interaction.guild else None
+        if member is None:
+            await interaction.response.edit_message(content="Der Nutzer wurde nicht gefunden.", view=None)
+            return
+
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            deleted = await self.channel.purge(
+                limit=self.limit,
+                check=lambda item: item.author.id == self.user_id,
+                reason=f"Nachrichten von {member} durch {interaction.user} gelöscht.",
+            )
+        except discord.Forbidden:
+            await interaction.followup.send(
+                "Der Bot benötigt die Berechtigung **Nachrichten verwalten**.",
+                ephemeral=True,
+            )
+            return
+
+        await interaction.message.edit(
+            content=f"✅ Löschung für {member.mention} abgeschlossen.", view=None
+        )
+        await interaction.followup.send(
+            f"{len(deleted)} Nachrichten von {member.display_name} gelöscht.",
+            ephemeral=True,
+        )
+
+
+class DeleteCountSelect(discord.ui.Select):
+    def __init__(self, administrator_id: int, channel: discord.TextChannel, user_id: int):
+        super().__init__(
+            placeholder="Anzahl der zu prüfenden Nachrichten …",
+            min_values=1,
+            max_values=1,
+            options=[
+                discord.SelectOption(label="Letzte 10 Nachrichten", value="10"),
+                discord.SelectOption(label="Letzte 25 Nachrichten", value="25"),
+                discord.SelectOption(label="Letzte 50 Nachrichten", value="50"),
+                discord.SelectOption(label="Letzte 100 Nachrichten", value="100"),
+            ],
+        )
+        self.administrator_id = administrator_id
+        self.channel = channel
+        self.user_id = user_id
+
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.user.id != self.administrator_id:
+            await interaction.response.send_message("Dieses Fenster gehört nicht dir.", ephemeral=True)
+            return
+        member = interaction.guild.get_member(self.user_id) if interaction.guild else None
+        if member is None:
+            await interaction.response.edit_message(content="Der Nutzer wurde nicht gefunden.", view=None)
+            return
+        limit = int(self.values[0])
+        await interaction.response.edit_message(
+            content=(
+                f"⚠️ Möchtest du Nachrichten von {member.mention} unter den letzten "
+                f"**{limit}** Nachrichten wirklich löschen?"
+            ),
+            view=DeleteUserConfirmView(self.administrator_id, self.channel, member.id, limit),
+        )
+
+
+class DeleteUserSelect(discord.ui.UserSelect):
+    def __init__(self, administrator_id: int, channel: discord.TextChannel):
+        super().__init__(placeholder="Wähle den Nutzer aus …", min_values=1, max_values=1)
+        self.administrator_id = administrator_id
+        self.channel = channel
+
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.user.id != self.administrator_id:
+            await interaction.response.send_message("Dieses Fenster gehört nicht dir.", ephemeral=True)
+            return
+        member = interaction.guild.get_member(self.values[0].id) if interaction.guild else None
+        if member is None:
+            await interaction.response.edit_message(content="Der Nutzer wurde nicht gefunden.", view=None)
+            return
+        view = discord.ui.View(timeout=120)
+        view.add_item(DeleteCountSelect(self.administrator_id, self.channel, member.id))
+        await interaction.response.edit_message(
+            content=f"Wähle die Anzahl der Nachrichten von {member.mention}:", view=view
+        )
+
+
+class DeleteModeSelect(discord.ui.Select):
+    def __init__(self, administrator_id: int, channel: discord.TextChannel):
+        super().__init__(
+            placeholder="Was möchtest du löschen? …",
+            min_values=1,
+            max_values=1,
+            options=[
+                discord.SelectOption(label="Nachrichten einer Person", value="member"),
+                discord.SelectOption(label="Alle Nachrichten im Channel", value="all"),
+            ],
+        )
+        self.administrator_id = administrator_id
+        self.channel = channel
+
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.user.id != self.administrator_id:
+            await interaction.response.send_message("Dieses Fenster gehört nicht dir.", ephemeral=True)
+            return
+        if self.values[0] == "all":
+            await interaction.response.edit_message(
+                content="⚠️ **Alle Nachrichten im aktuellen Channel löschen**\nWähle den Zeitraum aus.",
+                view=DeleteAllPeriodView(self.administrator_id, self.channel),
+            )
+            return
+        view = discord.ui.View(timeout=120)
+        view.add_item(DeleteUserSelect(self.administrator_id, self.channel))
+        await interaction.response.edit_message(
+            content="Wähle die Person aus, deren Nachrichten gelöscht werden sollen:",
+            view=view,
+        )
+
+
+async def send_delete_menu(message: discord.Message) -> None:
+    if not message.author.guild_permissions.administrator:
+        await message.channel.send("Du hast keine Berechtigung dafür.")
+        return
+    if not isinstance(message.channel, discord.TextChannel):
+        await message.channel.send("Dieser Befehl funktioniert nur in Text-Channels.")
+        return
+    view = discord.ui.View(timeout=120)
+    view.add_item(DeleteModeSelect(message.author.id, message.channel))
+    await message.channel.send(
+        f"{message.author.mention}, wähle die Löschart aus:", view=view
+    )
+
+
 async def delete_user_messages(message: discord.Message) -> None:
     if not message.author.guild_permissions.administrator:
         await message.channel.send("Du hast keine Berechtigung dafür.")

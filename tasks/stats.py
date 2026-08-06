@@ -10,8 +10,11 @@ def _progress_bar(progress: int, required: int, length: int = 12) -> str:
     return "█" * filled + "░" * (length - filled)
 
 
-async def send_user_stats(message: discord.Message) -> None:
-    user = message.author
+async def send_user_stats(
+    message: discord.Message,
+    member: discord.Member | None = None,
+) -> None:
+    user = member or message.author
     if message.guild is None or not isinstance(user, discord.Member):
         return
 

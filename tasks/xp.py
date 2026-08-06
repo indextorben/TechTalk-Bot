@@ -111,7 +111,7 @@ async def _announce_level_up(
 
 
 async def award_message_xp(message: discord.Message) -> None:
-    """Vergibt XP fuer normale Nachrichten, maximal einmal je Cooldown."""
+    """Vergibt XP für normale Nachrichten, maximal einmal je Cooldown."""
     if message.guild is None or message.author.bot or message.content.startswith("!"):
         return
 

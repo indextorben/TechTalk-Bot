@@ -38,23 +38,19 @@ class PollView(discord.ui.View):
             button.callback = vote_callback
             self.add_item(button)
 
-async def create_poll(message: discord.Message) -> None: 
-    # Beispiel: 
-    # !poll Welche Sprache? | Python | JavaScript | Rust 
-    parts = [part.strip() for part in message.content[len("!poll"):].split("|")]
-
-    question = parts[0]
-    options = [option for option in parts[1:] if option]
-
+async def create_poll_from_values(
+    channel: discord.abc.Messageable,
+    question: str,
+    options: list[str],
+) -> None:
     if not question or len(options) < 2:
-        await message.channel.send(
-            "Nutze den Befehl so:\n"
-            "`!poll Deine Frage | Antwort 1 | Antwort 2`"
+        await channel.send(
+            "Eine Umfrage benötigt eine Frage und mindestens zwei Antworten."
         )
-        return 
+        return
 
-    if len(options) > 5: 
-        await message.channel.send(
+    if len(options) > 5:
+        await channel.send(
             "Eine Umfrage darf maximal 5 Antwortmöglichkeiten haben."
         )
         return
@@ -68,7 +64,17 @@ async def create_poll(message: discord.Message) -> None:
     ) 
     embed.set_footer(text="Klicke auf eine Antwort. Du kannst deine Antwort ändern.")
 
-    await message.channel.send(
+    await channel.send(
         embed=embed,
         view=PollView(question, options),
+    )
+
+
+async def create_poll(message: discord.Message) -> None:
+    # Beibehaltung der bisherigen Textsyntax als Fallback.
+    parts = [part.strip() for part in message.content[len("!poll"):].split("|")]
+    await create_poll_from_values(
+        message.channel,
+        parts[0],
+        [option for option in parts[1:] if option],
     )
