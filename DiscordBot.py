@@ -18,7 +18,7 @@ from tasks.rules import RULES_CHANNEL_NAME, RulesAcceptanceView
 from tasks.update_checker import update_checker
 from tasks.poll import create_poll
 from tasks.security import check_message_security
-from tasks.role import send_role_application
+from tasks.role import remove_role_from_member, send_role_application
 from tasks.onboarding import (
     ChannelRoleView,
     configured_channel_roles,
@@ -130,6 +130,10 @@ class MyDiscordBot(discord.Client):
 
         if message.content.strip() == "!bewerben":
             await send_role_application(message)
+            return
+
+        if message.content.strip() == "!entziehen":
+            await remove_role_from_member(message)
             return
 
         if await send_onboarding_prompt(message):

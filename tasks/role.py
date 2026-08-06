@@ -51,6 +51,34 @@ def claim_role_application_command(message_id: int) -> bool:
         connection.close()
 
 
+def claim_role_removal_command(message_id: int) -> bool:
+    """Verarbeitet einen !entziehen-Befehl nur einmal, auch bei Doppelstarts."""
+    connection = sqlite3.connect(DATABASE_PATH, timeout=5)
+    try:
+        with connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS processed_role_removal_commands (
+                    message_id INTEGER PRIMARY KEY,
+                    created_at INTEGER NOT NULL
+                )
+                """
+            )
+            connection.execute(
+                "DELETE FROM processed_role_removal_commands WHERE created_at < ?",
+                (int(time.time()) - 60 * 60 * 24,),
+            )
+            connection.execute(
+                "INSERT INTO processed_role_removal_commands (message_id, created_at) VALUES (?, ?)",
+                (message_id, int(time.time())),
+            )
+        return True
+    except sqlite3.IntegrityError:
+        return False
+    finally:
+        connection.close()
+
+
 def is_staff(member: discord.Member) -> bool:
     return (
         member.guild_permissions.administrator
@@ -338,4 +366,195 @@ async def send_role_application(message: discord.Message):
         f"{message.author.mention}, wähle zuerst die Rolle aus:",
         view=RoleSelectView(message.author.id, roles),
         delete_after=300,
+    )
+
+
+def removable_roles(
+    guild: discord.Guild,
+    requester: discord.Member,
+    member: discord.Member,
+) -> list[discord.Role]:
+    """Gibt nur Rollen zurück, die der Bot und die anfragende Person entfernen dürfen."""
+    bot_member = guild.me
+    if bot_member is None:
+        return []
+
+    return [
+        role
+        for role in member.roles
+        if not role.is_default()
+        and not role.managed
+        and role < bot_member.top_role
+        and (
+            requester.id == guild.owner_id
+            or role < requester.top_role
+        )
+    ]
+
+
+class RoleRemovalConfirmView(discord.ui.View):
+    def __init__(self, requester_id: int, member_id: int, role_id: int):
+        super().__init__(timeout=120)
+        self.requester_id = requester_id
+        self.member_id = member_id
+        self.role_id = role_id
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id == self.requester_id:
+            return True
+        await interaction.response.send_message(
+            "Dieses Entfernungsfenster gehört nicht dir.", ephemeral=True
+        )
+        return False
+
+    @discord.ui.button(label="Rolle endgültig entziehen", emoji="🗑️", style=discord.ButtonStyle.danger)
+    async def confirm(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button,
+    ):
+        if interaction.guild is None:
+            return
+
+        requester = interaction.guild.get_member(self.requester_id)
+        member = interaction.guild.get_member(self.member_id)
+        role = interaction.guild.get_role(self.role_id)
+        bot_member = interaction.guild.me
+
+        if requester is None or member is None or role is None or bot_member is None:
+            await interaction.response.edit_message(
+                content="Nutzer oder Rolle wurde nicht gefunden.", view=None
+            )
+            return
+
+        if role not in removable_roles(interaction.guild, requester, member):
+            await interaction.response.edit_message(
+                content="Diese Rolle kann nicht entfernt werden.", view=None
+            )
+            return
+
+        await member.remove_roles(
+            role,
+            reason=f"Rolle entzogen von {interaction.user}",
+        )
+        await interaction.response.edit_message(
+            content=f"✅ {role.mention} wurde {member.mention} entzogen.",
+            view=None,
+        )
+
+
+class RoleRemovalSelect(discord.ui.Select):
+    def __init__(
+        self,
+        requester_id: int,
+        member_id: int,
+        roles: list[discord.Role],
+    ):
+        super().__init__(
+            placeholder="Wähle die zu entziehende Rolle …",
+            min_values=1,
+            max_values=1,
+            options=[
+                discord.SelectOption(label=role.name[:100], value=str(role.id))
+                for role in roles
+            ],
+        )
+        self.requester_id = requester_id
+        self.member_id = member_id
+
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.user.id != self.requester_id:
+            await interaction.response.send_message(
+                "Dieses Entfernungsfenster gehört nicht dir.", ephemeral=True
+            )
+            return
+
+        role = interaction.guild.get_role(int(self.values[0]))
+        member = interaction.guild.get_member(self.member_id)
+        if role is None or member is None:
+            await interaction.response.edit_message(
+                content="Nutzer oder Rolle wurde nicht gefunden.", view=None
+            )
+            return
+
+        await interaction.response.edit_message(
+            content=(
+                f"⚠️ Möchtest du {role.mention} wirklich von {member.mention} entfernen?"
+            ),
+            view=RoleRemovalConfirmView(
+                self.requester_id,
+                self.member_id,
+                role.id,
+            ),
+        )
+
+
+class RoleRemovalUserSelect(discord.ui.UserSelect):
+    def __init__(self, requester_id: int):
+        super().__init__(
+            placeholder="Wähle die Person aus …",
+            min_values=1,
+            max_values=1,
+        )
+        self.requester_id = requester_id
+
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.user.id != self.requester_id:
+            await interaction.response.send_message(
+                "Dieses Entfernungsfenster gehört nicht dir.", ephemeral=True
+            )
+            return
+
+        if interaction.guild is None:
+            return
+
+        requester = interaction.guild.get_member(self.requester_id)
+        member = interaction.guild.get_member(self.values[0].id)
+        if requester is None or member is None:
+            await interaction.response.edit_message(
+                content="Die Person wurde nicht gefunden.", view=None
+            )
+            return
+
+        roles = removable_roles(interaction.guild, requester, member)
+        if not roles:
+            await interaction.response.edit_message(
+                content=f"Bei {member.mention} kann keine Rolle entfernt werden.",
+                view=None,
+            )
+            return
+
+        if len(roles) > 25:
+            roles = roles[:25]
+
+        view = discord.ui.View(timeout=120)
+        view.add_item(RoleRemovalSelect(requester.id, member.id, roles))
+        await interaction.response.edit_message(
+            content=f"Wähle die Rolle, die {member.mention} verlieren soll:",
+            view=view,
+        )
+
+
+class RoleRemovalUserView(discord.ui.View):
+    def __init__(self, requester_id: int):
+        super().__init__(timeout=120)
+        self.add_item(RoleRemovalUserSelect(requester_id))
+
+
+async def remove_role_from_member(message: discord.Message):
+    """Startet den geführten Ablauf für !entziehen."""
+    if message.guild is None:
+        return
+
+    if not is_staff(message.author):
+        await message.channel.send("Dafür benötigst du die Berechtigung **Rollen verwalten**.")
+        return
+
+    if not claim_role_removal_command(message.id):
+        return
+
+    await message.channel.send(
+        f"{message.author.mention}, wähle zuerst die Person aus:",
+        view=RoleRemovalUserView(message.author.id),
+        delete_after=120,
     )
