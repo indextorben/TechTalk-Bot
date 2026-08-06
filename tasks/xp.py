@@ -94,7 +94,7 @@ async def _announce_level_up(
 
     embed = discord.Embed(
         title="Rangaufstieg!",
-        description=f"Glueckwunsch {member.mention}! Du hast einen neuen Rang erreicht.",
+        description=f"Glückwunsch {member.mention}! Du hast einen neuen Rang erreicht.",
         color=discord.Color.gold(),
     )
     embed.set_thumbnail(url=member.display_avatar.url)
@@ -105,7 +105,7 @@ async def _announce_level_up(
         value=f"**{total_xp:,} XP**".replace(",", "."),
         inline=True,
     )
-    embed.set_footer(text="Weiter so - der naechste Rang wartet schon!")
+    embed.set_footer(text="Weiter so - **Level {new_level}** wartet schon!")
 
     await rank_channel.send(content=member.mention, embed=embed)
 
