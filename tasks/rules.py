@@ -29,10 +29,29 @@ class RulesAcceptanceView(discord.ui.View):
     ): 
         if not isinstance(interaction.user, discord.Member):
             return 
-    
-        await unlock_member(interaction.user)
 
-        await interaction.response.send_message(
+        # Die Rechte-Aktualisierung kann mehrere Sekunden dauern. Discord muss
+        # innerhalb von drei Sekunden eine erste Antwort erhalten.
+        await interaction.response.defer(ephemeral=True, thinking=True)
+
+        try:
+            await unlock_member(interaction.user)
+        except discord.Forbidden:
+            await interaction.followup.send(
+                "Ich kann die Channel-Berechtigungen nicht ändern. "
+                "Der Bot benötigt **Kanäle verwalten**.",
+                ephemeral=True,
+            )
+            return
+        except discord.HTTPException:
+            await interaction.followup.send(
+                "Die Freischaltung konnte gerade nicht abgeschlossen werden. "
+                "Bitte versuche es erneut.",
+                ephemeral=True,
+            )
+            return
+
+        await interaction.followup.send(
             "✅ Danke! Du hast die Nutzungsbedingungen akzeptiert. "
             "Die übrigen Bereiche des Servers sind jetzt freigeschaltet.",
             ephemeral=True,
